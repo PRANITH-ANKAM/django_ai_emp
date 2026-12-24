@@ -22,7 +22,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = config("SECRET_KEY")
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = config('DEBUG', default=False, cast=bool)
+DEBUG = config('DEBUG', default='False').strip().lower() == 'true'
 
 
 ALLOWED_HOSTS = []
@@ -126,3 +126,9 @@ STATIC_URL = 'static/'
 LOGIN_REDIRECT_URL = '/orders/'
 LOGOUT_REDIRECT_URL = '/login/'
 LOGIN_URL = '/login/'
+
+
+
+ANTHROPIC_API_KEY = config("ANTHROPIC_API_KEY")
+ANTHROPIC_MODEL = config("ANTHROPIC_MODEL")
+ANTHROPIC_WORKSPACE_ID = config("ANTHROPIC_WORKSPACE_ID")

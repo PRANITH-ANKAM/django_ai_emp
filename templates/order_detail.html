@@ -224,6 +224,7 @@
     .agent-message{
       background-color: #f3f4f6;
       border-radius: 0 10px 10px 10px;
+      white-space: pre-line;
     }
   </style>
 </head>
@@ -327,10 +328,24 @@
 
            <!-- Chat Area -->
             <div id="chat-messages" class="chat-messages p-3 d-flex flex-column gap-2">
+              {% if conversation %}
+              <!-- print the previous message -->
+              {% for msg in previous_messages %}
+                {% if msg.role == 'user' %}
+                  <div class="customer-message p-2 px-3" style="font-size: 13px;max-width: 85%">
+                    {{ msg.content}}
+                  </div>
+                {% else %}
+                  <div class="agent-message p-2 px-3" style="font-size: 13px;max-width: 85%">
+                    {{ msg.content}}
+                  </div>
+                {% endif %}
+              {% endfor %}
+              {% else %}
               <div class="agent-message p-2 px-3" style="font-size: 13px; max-width: 85%;">
-                  Hi User, I'm Maya, How can I help you with your order today?
+                  Hi {{ request.user.first_name }}, I'm Maya, How can I help you with your order today?
               </div>
-
+              {% endif %}
             </div>
 
             <!-- Chat footer -->
@@ -347,11 +362,34 @@
 
 
 <script>
+
+  function showTyping(){
+    const messages = document.getElementById("chat-messages");
+    messages.insertAdjacentHTML("beforeend", `
+    <div id="typing-indicator" class="agent-message p-2 px-3" style="font-size: 13px; max-width: 85%;">
+      Typing...
+    </div>
+    `)
+    scrollChatToBottom();
+  }
+
+  function scrollChatToBottom(){
+    const messages = document.getElementById("chat-messages");
+    // Wait for the new message to be laid out so long replies reach their true end.
+    requestAnimationFrame(() => {
+      messages.scrollTop = messages.scrollHeight;
+    });
+  }
+
+  function hideTyping(){
+    document.getElementById("typing-indicator")?.remove();
+  }
   function showChat(){
     document.getElementById("help-card").style.display = "none";
     
     const chatBox = document.getElementById("chat-box");
     chatBox.classList.add("visible");
+    scrollChatToBottom();
   }
 
   function appendMessage(text, type){
@@ -365,9 +403,10 @@
     div.innerText = text;
 
     messages.appendChild(div);
+    scrollChatToBottom();
   }
 
-  function sendMessage(){
+  async function sendMessage(){
     const input = document.getElementById("chat-input");
     const message = input.value.trim();
 
@@ -376,6 +415,44 @@
     appendMessage(message, "customer");
 
     input.value = "";
+    input.disabled = true;
+
+    showTyping();
+
+    const typingStartedAt = Date.now();
+
+    try{
+      const response = await fetch("{% url 'chat' order.id %}", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRFToken": "{{ csrf_token }}"
+        },
+        body: JSON.stringify({ message: message })
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Unable to get a response");
+      }
+
+      const minimumTypingTime = 600;
+      const elapsedTime = Date.now() - typingStartedAt;
+      if (elapsedTime < minimumTypingTime) {
+        await new Promise(resolve => setTimeout(resolve, minimumTypingTime - elapsedTime));
+      }
+
+      hideTyping();
+      appendMessage(data.reply, "agent");
+
+    }catch(error){
+        console.error("Error: ", error);
+        hideTyping();
+        appendMessage("Sorry, an error occurred while sending your message.", "agent");
+    } finally {
+      input.disabled = false;
+      input.focus();
+    }
   }
 </script>
 </body>
